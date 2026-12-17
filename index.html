@@ -448,8 +448,18 @@ const engine = new Engine(GODOT_CONFIG);
 			});
 		} else {
 			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
+			let missingMsg = 'Το παιχνίδι δεν μπορεί να ξεκινήσει σε αυτόν τον browser.\n';
+			if (missing.join(' ').indexOf('WebGL') >= 0) {
+				missingMsg += 'Είναι κλειστή η επιτάχυνση γραφικών (WebGL2).\n\n'
+					+ 'Chrome / Edge: γράψε chrome://settings/system (ή edge://settings/system),\n'
+					+ 'άνοιξε το «Use graphics acceleration when available» και πάτα Relaunch.\n'
+					+ 'Αν ήταν ήδη ανοιχτό: chrome://flags/#ignore-gpu-blocklist → Enabled → Relaunch.\n\n'
+					+ 'Firefox: about:config → webgl.disabled = false.\n'
+					+ 'Στο κινητό ανοίγει κανονικά.';
+			} else {
+				missingMsg += 'Λείπουν: ' + missing.join(', ') + '\nΔοκίμασε τελευταία έκδοση Chrome, Edge ή Firefox.';
+			}
+			displayFailureNotice(missingMsg);
 		}
 	} else {
 		setStatusMode('progress');
