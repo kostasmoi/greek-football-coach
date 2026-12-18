@@ -374,7 +374,7 @@ window.gfcCode = (function () {
       ld.onclick = async function () {
         const t = inp.value.trim(); if (!t) { msg.textContent = 'Επικόλλησε πρώτα τον κωδικό.'; return; }
         msg.textContent = '';
-        if (/^GFC1:/i.test(t)) { pending = t; return; }
+        if (/^GFC[12]:/i.test(t)) { pending = t; return; }
         if (!(window.gfcCloud && window.gfcCloud.getCode())) { msg.textContent = 'Αυτός ο κωδικός δεν είναι σωστός.'; return; }
         msg.style.color = '#cde'; msg.textContent = 'Αναζήτηση…';
         try { const z = await window.gfcCloud.switchCode(t); msg.style.color = '#ff8080'; msg.textContent = ''; pending = 'GFC1:' + z; }
@@ -398,7 +398,7 @@ window.gfcCode = (function () {
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":23121976,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":23169988,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
