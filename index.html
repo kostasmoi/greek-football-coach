@@ -243,9 +243,33 @@ window.gfcCloud = (function () {
       if (api._pending) setTimeout(flush, 300);
     } catch (e) { console.warn("gfcCloud sb", e); api.state = "off"; }
   }
+  async function claudeDoc() {
+    try {
+      const db = await window.claude.use("db");
+      const user = await window.claude.use("user");
+      if (!db || !user) return null;
+      const id = await user.id();
+      if (!id) return null;
+      return db.doc("data/users/" + id + "/gfc_save");
+    } catch (e) { return null; }
+  }
   async function init() {
     try {
       if (!window.claude || !window.claude.use) { return sbInit(); }
+      // μέσα στο Claude: πρώτα ο σύντομος κωδικός (online), με αντίγραφο και στο ιδιωτικό έγγραφο του Claude
+      try {
+        await Promise.race([gfcSbCall("gfc_get", { p_code: "gfc-ping-test-0000" }), new Promise(function (_, rj) { setTimeout(function () { rj(new Error("timeout")); }, 6000); })]);
+        const doc = await claudeDoc();
+        api._mirror = doc;
+        await sbInit();
+        if (doc && api.state === "ready") {
+          try {
+            const snap = await doc.get();
+            if (snap.exists) { const d = snap.data(); const t = Number(d.t || 0); if (t > api.t) { api.data = String(d.z || ""); api.t = t; } }
+          } catch (e) {}
+        }
+        if (api.state === "ready") return;
+      } catch (e) { console.warn("gfcCloud sb in claude", e); }
       const db = await window.claude.use("db");
       const user = await window.claude.use("user");
       if (!db || !user) { api.state = "off"; return; }
@@ -267,7 +291,10 @@ window.gfcCloud = (function () {
     api._busy = true;
     const p = api._pending; api._pending = null;
     try {
-      if (api.sb) { await gfcSbCall("gfc_put", { p_code: api.code, p_z: p.z, p_t: p.t, p_v: p.v }); }
+      if (api.sb) {
+        await gfcSbCall("gfc_put", { p_code: api.code, p_z: p.z, p_t: p.t, p_v: p.v });
+        if (api._mirror) { try { await api._mirror.set({ z: p.z, t: p.t, v: p.v }); } catch (e) {} }
+      }
       else { await api._doc.set({ z: p.z, t: p.t, v: p.v }); }
       api.data = p.z; api.t = p.t; api.err = 0;
     }
@@ -326,16 +353,22 @@ window.gfcCode = (function () {
         const cc = el('button', BTN + 'background:#2ecc5a;color:#fff;', 'Αντιγραφή κωδικού');
         cc.onclick = function () { const t = el('textarea', ''); t.value = cloud; document.body.appendChild(t); copyText(cloud, t); t.remove(); cc.textContent = 'Αντιγράφηκε ✓'; setTimeout(function () { cc.textContent = 'Αντιγραφή κωδικού'; }, 1800); };
         card.appendChild(cc);
-        card.appendChild(el('div', 'margin-top:14px;color:#aab;font-size:14px;', 'Αντίγραφο ασφαλείας (μεγάλος κωδικός, αν τον χρειαστείς):'));
       }
-      card.appendChild(el('div', 'margin-top:8px;', 'Ο κωδικός της καριέρας σου. Πάτα «Αντιγραφή» και κράτα τον κάπου (π.χ. σημειώσεις).'));
-      if (info) card.appendChild(el('div', 'margin-top:6px;padding:8px 10px;border-radius:8px;background:#2a2614;color:#ffd98a;font-size:15px;', info));
-      const out = el('textarea', TA); out.value = code; out.readOnly = true; card.appendChild(out);
+      const big = el('div', cloud ? 'display:none;' : '');
+      big.appendChild(el('div', 'margin-top:8px;', cloud ? 'Αντίγραφο ασφαλείας (μεγάλος κωδικός):' : 'Ο κωδικός της καριέρας σου. Πάτα «Αντιγραφή» και κράτα τον κάπου (π.χ. σημειώσεις).'));
+      if (info && !cloud) big.appendChild(el('div', 'margin-top:6px;padding:8px 10px;border-radius:8px;background:#2a2614;color:#ffd98a;font-size:15px;', info));
+      const out = el('textarea', TA); out.value = code; out.readOnly = true; big.appendChild(out);
       const cp = el('button', BTN + 'background:#2ecc5a;color:#fff;', 'Αντιγραφή');
       cp.onclick = function () { copyText(code, out); cp.textContent = 'Αντιγράφηκε ✓'; setTimeout(function () { cp.textContent = 'Αντιγραφή'; }, 1800); };
-      card.appendChild(cp);
+      big.appendChild(cp);
+      if (cloud) {
+        const sh = el('button', BTN + 'background:#2a3380;color:#aab;font-size:15px;padding:10px;', 'Εμφάνιση μεγάλου κωδικού (αντίγραφο ασφαλείας)');
+        sh.onclick = function () { big.style.display = 'block'; sh.remove(); };
+        card.appendChild(sh);
+      }
+      card.appendChild(big);
       card.appendChild(el('div', 'margin-top:16px;', 'Επαναφορά: κράτα πατημένο το κουτί, «Επικόλληση» τον κωδικό σου και πάτα «Φόρτωση από κωδικό».'));
-      const inp = el('textarea', TA); inp.placeholder = 'GFC1:...'; card.appendChild(inp);
+      const inp = el('textarea', TA + 'height:60px;'); inp.placeholder = 'GFC-XXXX-XXXX-XXXX'; card.appendChild(inp);
       const msg = el('div', 'margin-top:6px;color:#ff8080;min-height:20px;'); card.appendChild(msg);
       const ld = el('button', BTN + 'background:#8a6a1c;color:#fff;', 'Φόρτωση από κωδικό');
       ld.onclick = async function () {
