@@ -315,6 +315,46 @@ window.gfcCloud = (function () {
   return api;
 })();
 
+// Πεδίο κειμένου για κινητά: τα πεδία του Godot δεν ανοίγουν πληκτρολόγιο στον browser του κινητού, οπότε ανοίγει ένα
+// κανονικό <input> (πληκτρολόγιο, παρατεταμένο πάτημα → Επικόλληση, κουμπί «Επικόλληση»).
+window.gfcInput = (function () {
+  let box = null, result = null;
+  function el(tag, css, txt) { const e = document.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; }
+  const BTN = 'display:block;width:100%;margin:10px 0 0;padding:14px;border:0;border-radius:12px;font:700 18px sans-serif;color:#fff;';
+  function close(v) { if (box) { box.remove(); box = null; } result = v; }
+  return {
+    open: function (title, value, hint, max, okText, pasteText, cancelText) {
+      if (box) box.remove();
+      result = null;
+      // ψηλά στην οθόνη, για να μην το σκεπάζει το πληκτρολόγιο
+      box = el('div', 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.78);display:flex;align-items:flex-start;justify-content:center;padding:18px 14px;box-sizing:border-box;overflow:auto;');
+      const card = el('form', 'width:100%;max-width:460px;background:#1c2366;border:2px solid #3a4ab8;border-radius:16px;padding:16px;box-sizing:border-box;');
+      card.appendChild(el('div', 'font:800 22px sans-serif;color:#f5b82e;', title));
+      const inp = el('input', 'width:100%;box-sizing:border-box;margin-top:12px;padding:14px;border-radius:10px;border:2px solid #f5b82e;background:#111833;color:#fff;font:700 24px monospace;text-align:center;text-transform:uppercase;-webkit-user-select:text;user-select:text;');
+      inp.type = 'text'; inp.value = value || ''; inp.placeholder = hint || ''; if (max > 0) inp.maxLength = max;
+      inp.autocomplete = 'off'; inp.autocapitalize = 'characters'; inp.spellcheck = false; inp.setAttribute('autocorrect', 'off'); inp.setAttribute('enterkeyhint', 'done');
+      card.appendChild(inp);
+      const ok = el('button', BTN + 'background:#2ecc5a;', okText); ok.type = 'submit';
+      card.onsubmit = function (e) { e.preventDefault(); close(inp.value.trim()); };
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const ps = el('button', BTN + 'background:#1f5fa8;', pasteText); ps.type = 'button';
+        ps.onclick = function () { navigator.clipboard.readText().then(function (t) { t = String(t || '').trim(); inp.value = max > 0 ? t.slice(0, max) : t; }).catch(function () { inp.focus(); }); };
+        card.appendChild(ps);
+      }
+      card.appendChild(ok);
+      const cl = el('button', BTN + 'background:#2a3380;', cancelText); cl.type = 'button';
+      cl.onclick = function () { close(null); };
+      card.appendChild(cl);
+      box.appendChild(card);
+      ['keydown', 'keyup', 'keypress', 'pointerdown', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'wheel'].forEach(function (k) { box.addEventListener(k, function (e) { e.stopPropagation(); }); });
+      document.body.appendChild(box);
+      inp.focus();
+    },
+    isOpen: function () { return box !== null; },
+    take: function () { const r = result; result = null; return r === null ? '' : r; }
+  };
+})();
+
 window.gfcCode = (function () {
   let box = null, pending = null;
   function close() { if (box) { box.remove(); box = null; } }
@@ -383,7 +423,7 @@ window.gfcCode = (function () {
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":80126800,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":80129536,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
