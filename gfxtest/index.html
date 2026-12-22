@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Greek Football Coach</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #010616;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script>
+// GodForge: μουσική του μενού (HTML audio, φορτώνει ένα τραγούδι τη φορά — δεν βαραίνει το παιχνίδι)
+window.gfcMusic = (function () {
+  const files = ["this_is_our_time_2","this_is_our_time","vamos_ole","we_are_not_done_2","we_are_not_done","ela_ela","kick_it","la_la_la","this_is_our_show","goal_fever","tear_the_roof_off","manager_mode","saturday_thunder"];
+  const a = new Audio();
+  a.preload = "auto";
+  let want = false, idx = -1, last = -1, ev = 0, vol = 0.45, fadeT = null, waiting = false, ending = false;
+  function fade(to, ms, done) {
+    clearInterval(fadeT);
+    const from = a.volume, t0 = performance.now();
+    fadeT = setInterval(function () {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      if (k >= 1) { clearInterval(fadeT); if (done) done(); }
+    }, 40);
+  }
+  function tryPlay() {
+    a.play().then(function () { waiting = false; fade(vol, 2500); ev++; }).catch(function () {
+      // ο browser θέλει πρώτα ένα άγγιγμα: ξαναδοκιμάζουμε στο επόμενο
+      if (!waiting) {
+        waiting = true;
+        const go = function () {
+          document.removeEventListener("pointerdown", go, true);
+          document.removeEventListener("touchend", go, true);
+          document.removeEventListener("keydown", go, true);
+          waiting = false;
+          if (want) tryPlay();
+        };
+        document.addEventListener("pointerdown", go, true);
+        document.addEventListener("touchend", go, true);
+        document.addEventListener("keydown", go, true);
+      }
+    });
+  }
+  function next() {
+    let i = Math.floor(Math.random() * files.length);
+    if (files.length > 1) while (i === last) i = Math.floor(Math.random() * files.length);
+    idx = i; last = i; ending = false;
+    a.src = "music/" + files[i] + ".mp3";
+    a.volume = 0;
+    tryPlay();
+  }
+  a.addEventListener("ended", function () { if (want) next(); });
+  // κάθε τραγούδι σβήνει ομαλά στα τελευταία 3″ και το επόμενο μπαίνει με fade in
+  a.addEventListener("timeupdate", function () {
+    if (want && !ending && a.duration && a.duration - a.currentTime < 3.0) {
+      ending = true;
+      fade(0, 2800, function () { if (want && ending) next(); });
+    }
+  });
+  return {
+    set: function (on) {
+      on = !!on;
+      if (on === want) return;
+      want = on;
+      if (on) next();
+      else fade(0, 1500, function () { if (!want) a.pause(); });
+    },
+    setVol: function (v) {
+      vol = Math.max(0, Math.min(1, Number(v)));
+      if (want && !a.paused && !ending) { clearInterval(fadeT); a.volume = vol; }
+    },
+    current: function () { return idx; },
+    name: function () { return idx >= 0 ? files[idx] : ""; },
+    event: function () { return ev; },
+  };
+})();
+</script>
+<script>
+// GodForge: αποθήκευση καριέρας στο cloud του Claude (ιδιωτικό έγγραφο ανά παίκτη) — ο Godot τη διαβάζει/γράφει από εδώ
+
+const GFC_SB_URL = "https://ywxkvimrkabzxzcdcxdh.supabase.co";
+const GFC_SB_KEY = "sb_publishable_0Zf5ujwvwjAvR_3y-TrW8Q_YGcB2QbL";
+const GFC_WORDS = "able acid aqua arch atom aura bake barn bean bear bell bird blue boat bold bolt bone book brave brick bright brook cake calm camp cape card cave cedar chalk charm chess cliff cloud clover coal coast comet coral crane crisp daisy dawn deer dune eagle earth echo ember fable falcon fern field fire flame flint forest fox frost gale gem glow goal gold grain grape green gull harbor hawk hazel heart hill honey iris iron island ivory jade jolly kite lake lark leaf lemon light lily lime lion lunar maple marble meadow mint mist moon moss north oak ocean olive opal otter owl palm pearl pine plum pond quail rain raven reef ridge river robin rose ruby sage sail sand seal shell silver sky snow solar spark star stone storm sun swan tiger tulip valley velvet violet wave willow wind wolf wren zebra".split(" ");
+function gfcNewCode() {
+  // Σύντομος «σειριακός» κωδικός: GFC-XXXX-XXXX-XXXX (χωρίς 0/O/1/I/L που μπερδεύονται)
+  const AL = "23456789abcdefghjkmnpqrstuvwxyz", a = new Uint32Array(12); crypto.getRandomValues(a);
+  let g = []; for (let i = 0; i < 3; i++) { let w = ""; for (let j = 0; j < 4; j++) w += AL[a[i * 4 + j] % AL.length]; g.push(w); }
+  return "gfc-" + g.join("-");
+}
+function gfcCleanCode(c) { return String(c || "").trim().toLowerCase().replace(/[\s_]+/g, "-").replace(/-+/g, "-"); }
+function gfcSbCall(fn, body, keepalive) {
+  return fetch(GFC_SB_URL + "/rest/v1/rpc/" + fn, { method: "POST", keepalive: !!keepalive,
+    headers: { "apikey": GFC_SB_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(function (r) { if (!r.ok) throw new Error("sb " + r.status); return r.status === 204 ? null : r.json().catch(function () { return null; }); });
+}
+window.gfcCloud = (function () {
+  const api = { state: "wait", data: "", t: 0, _db: null, _doc: null, _pending: null, _busy: false };
+  async function sbInit() {
+    try {
+      let code = "";
+      try { code = gfcCleanCode(localStorage.getItem("gfc_code")); } catch (e) {}
+      let fresh = false;
+      if (code.length < 12) { code = gfcNewCode(); fresh = true; try { localStorage.setItem("gfc_code", code); } catch (e) {} }
+      api.code = code; api.sb = true;
+      if (!fresh) {
+        const d = await gfcSbCall("gfc_get", { p_code: code });
+        if (d && d.z) { api.data = String(d.z); api.t = Number(d.t || 0); }
+      }
+      api.state = "ready";
+      if (api._pending) setTimeout(flush, 300);
+    } catch (e) { console.warn("gfcCloud sb", e); api.state = "off"; }
+  }
+  async function claudeDoc() {
+    try {
+      const db = await window.claude.use("db");
+      const user = await window.claude.use("user");
+      if (!db || !user) return null;
+      const id = await user.id();
+      if (!id) return null;
+      return db.doc("data/users/" + id + "/gfc_save");
+    } catch (e) { return null; }
+  }
+  async function init() {
+    try {
+      if (!window.claude || !window.claude.use) { return sbInit(); }
+      // μέσα στο Claude: πρώτα ο σύντομος κωδικός (online), με αντίγραφο και στο ιδιωτικό έγγραφο του Claude
+      try {
+        await Promise.race([gfcSbCall("gfc_get", { p_code: "gfc-ping-test-0000" }), new Promise(function (_, rj) { setTimeout(function () { rj(new Error("timeout")); }, 6000); })]);
+        const doc = await claudeDoc();
+        api._mirror = doc;
+        await sbInit();
+        if (doc && api.state === "ready") {
+          try {
+            const snap = await doc.get();
+            if (snap.exists) { const d = snap.data(); const t = Number(d.t || 0); if (t > api.t) { api.data = String(d.z || ""); api.t = t; } }
+          } catch (e) {}
+        }
+        if (api.state === "ready") return;
+      } catch (e) { console.warn("gfcCloud sb in claude", e); }
+      const db = await window.claude.use("db");
+      const user = await window.claude.use("user");
+      if (!db || !user) { api.state = "off"; return; }
+      const id = await user.id();
+      if (!id) { api.state = "off"; return; }
+      api._db = db;
+      api._doc = db.doc("data/users/" + id + "/gfc_save");
+      const snap = await api._doc.get();
+      if (snap.exists) {
+        const d = snap.data();
+        api.data = String(d.z || "");
+        api.t = Number(d.t || 0);
+      }
+      api.state = "ready";
+    } catch (e) { console.warn("gfcCloud", e); api.state = "off"; }
+  }
+  async function flush() {
+    if (api._busy || !api._pending || !(api._doc || api.sb)) return;
+    api._busy = true;
+    const p = api._pending; api._pending = null;
+    try {
+      if (api.sb) {
+        await gfcSbCall("gfc_put", { p_code: api.code, p_z: p.z, p_t: p.t, p_v: p.v });
+        if (api._mirror) { try { await api._mirror.set({ z: p.z, t: p.t, v: p.v }); } catch (e) {} }
+      }
+      else { await api._doc.set({ z: p.z, t: p.t, v: p.v }); }
+      api.data = p.z; api.t = p.t; api.err = 0;
+    }
+    catch (e) { console.warn("gfcCloud save", e); if (!api._pending) api._pending = p; api.err = (api.err || 0) + 1; if (api.err < 20) setTimeout(flush, 8000); }
+    api._busy = false;
+    if (api._pending) setTimeout(flush, 1500);
+  }
+  api.save = function (z, t, v) {
+    api._pending = { z: String(z), t: Number(t), v: String(v || "") };
+    if (api.state === "ready") setTimeout(flush, 800);
+  };
+  api.status = function () { return api.state; };
+  api.code = "";
+  api.getCode = function () { return api.sb ? String(api.code || "") : ""; };
+  api.switchCode = async function (c) {
+    c = gfcCleanCode(c);
+    if (c.length < 12) throw new Error("short");
+    const d = await gfcSbCall("gfc_get", { p_code: c });
+    if (!d || !d.z) throw new Error("none");
+    api.code = c; try { localStorage.setItem("gfc_code", c); } catch (e) {}
+    api.data = String(d.z); api.t = Number(d.t || 0);
+    return api.data;
+  };
+  window.addEventListener("pagehide", function () {
+    if (api.sb && api._pending && api.state === "ready") {
+      const p = api._pending;
+      try { gfcSbCall("gfc_put", { p_code: api.code, p_z: p.z, p_t: p.t, p_v: p.v }, true); } catch (e) {}
+    }
+  });
+  api.cloudTime = function () { return api.t; };
+  api.cloudData = function () { return api.data; };
+  setTimeout(init, 0);
+  return api;
+})();
+
+window.gfcCode = (function () {
+  let box = null, pending = null;
+  function close() { if (box) { box.remove(); box = null; } }
+  function copyText(t, ta) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t); return; } } catch (e) {}
+    try { ta.removeAttribute('readonly'); ta.select(); ta.setSelectionRange(0, t.length); document.execCommand('copy'); ta.setAttribute('readonly', ''); } catch (e) {}
+  }
+  function el(tag, css, txt) { const e = document.createElement(tag); e.style.cssText = css; if (txt) e.textContent = txt; return e; }
+  const BTN = 'display:block;width:100%;margin:10px 0 0;padding:14px;border:0;border-radius:12px;font:700 18px sans-serif;';
+  const TA = 'width:100%;box-sizing:border-box;height:110px;margin-top:8px;padding:8px;border-radius:8px;border:2px solid #4a5aa8;background:#111833;color:#fff;font:14px monospace;-webkit-user-select:text;user-select:text;';
+  return {
+    open: function (code, cloud, info) {
+      close(); pending = null;
+      box = el('div', 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;');
+      const card = el('div', 'width:100%;max-width:520px;max-height:100%;overflow:auto;background:#1c2366;border:2px solid #3a4ab8;border-radius:16px;padding:18px;box-sizing:border-box;color:#dde;font:16px sans-serif;');
+      card.appendChild(el('div', 'font:800 26px sans-serif;color:#f5b82e;', 'ΚΩΔΙΚΟΣ ΑΠΟΘΗΚΕΥΣΗΣ'));
+      if (cloud) {
+        card.appendChild(el('div', 'margin-top:10px;', 'Ο κωδικός της καριέρας σου (σώζεται online αυτόματα). Κράτα τον κάπου, π.χ. στις σημειώσεις, για να παίξεις από άλλη συσκευή:'));
+        const cb = el('div', 'margin-top:8px;padding:12px;border-radius:10px;background:#111833;border:2px solid #f5b82e;color:#fff;font:700 22px monospace;text-align:center;word-break:break-all;-webkit-user-select:text;user-select:text;', String(cloud).toUpperCase());
+        card.appendChild(cb);
+        const cc = el('button', BTN + 'background:#2ecc5a;color:#fff;', 'Αντιγραφή κωδικού');
+        cc.onclick = function () { const t = el('textarea', ''); t.value = cloud; document.body.appendChild(t); copyText(cloud, t); t.remove(); cc.textContent = 'Αντιγράφηκε ✓'; setTimeout(function () { cc.textContent = 'Αντιγραφή κωδικού'; }, 1800); };
+        card.appendChild(cc);
+      }
+      const big = el('div', cloud ? 'display:none;' : '');
+      big.appendChild(el('div', 'margin-top:8px;', cloud ? 'Αντίγραφο ασφαλείας (μεγάλος κωδικός):' : 'Ο κωδικός της καριέρας σου. Πάτα «Αντιγραφή» και κράτα τον κάπου (π.χ. σημειώσεις).'));
+      if (info && !cloud) big.appendChild(el('div', 'margin-top:6px;padding:8px 10px;border-radius:8px;background:#2a2614;color:#ffd98a;font-size:15px;', info));
+      const out = el('textarea', TA); out.value = code; out.readOnly = true; big.appendChild(out);
+      const cp = el('button', BTN + 'background:#2ecc5a;color:#fff;', 'Αντιγραφή');
+      cp.onclick = function () { copyText(code, out); cp.textContent = 'Αντιγράφηκε ✓'; setTimeout(function () { cp.textContent = 'Αντιγραφή'; }, 1800); };
+      big.appendChild(cp);
+      if (cloud) {
+        const sh = el('button', BTN + 'background:#2a3380;color:#aab;font-size:15px;padding:10px;', 'Εμφάνιση μεγάλου κωδικού (αντίγραφο ασφαλείας)');
+        sh.onclick = function () { big.style.display = 'block'; sh.remove(); };
+        card.appendChild(sh);
+      }
+      card.appendChild(big);
+      card.appendChild(el('div', 'margin-top:16px;', 'Επαναφορά: κράτα πατημένο το κουτί, «Επικόλληση» τον κωδικό σου και πάτα «Φόρτωση από κωδικό».'));
+      const inp = el('textarea', TA + 'height:60px;'); inp.placeholder = 'GFC-XXXX-XXXX-XXXX'; card.appendChild(inp);
+      const msg = el('div', 'margin-top:6px;color:#ff8080;min-height:20px;'); card.appendChild(msg);
+      const ld = el('button', BTN + 'background:#8a6a1c;color:#fff;', 'Φόρτωση από κωδικό');
+      ld.onclick = async function () {
+        const t = inp.value.trim(); if (!t) { msg.textContent = 'Επικόλλησε πρώτα τον κωδικό.'; return; }
+        msg.textContent = '';
+        if (/^GFC[12]:/i.test(t)) { pending = t; return; }
+        if (!(window.gfcCloud && window.gfcCloud.getCode())) { msg.textContent = 'Αυτός ο κωδικός δεν είναι σωστός.'; return; }
+        msg.style.color = '#cde'; msg.textContent = 'Αναζήτηση…';
+        try { const z = await window.gfcCloud.switchCode(t); msg.style.color = '#ff8080'; msg.textContent = ''; pending = 'GFC1:' + z; }
+        catch (e) { msg.style.color = '#ff8080'; msg.textContent = 'Δεν βρέθηκε καριέρα με αυτόν τον κωδικό.'; }
+      };
+      card.appendChild(ld);
+      const cl = el('button', BTN + 'background:#2a3380;color:#fff;', 'Κλείσιμο');
+      cl.onclick = function () { close(); pending = '__close__'; };
+      card.appendChild(cl);
+      box.appendChild(card);
+      ['keydown', 'keyup', 'keypress', 'pointerdown', 'touchstart', 'mousedown', 'wheel'].forEach(function (k) { box.addEventListener(k, function (e) { e.stopPropagation(); }); });
+      document.body.appendChild(box);
+      window._gfcCodeMsg = msg;
+    },
+    take: function () { const p = pending; pending = null; return p === null ? '' : p; },
+    fail: function (t) { if (window._gfcCodeMsg) window._gfcCodeMsg.textContent = t; },
+    close: close,
+    isOpen: function () { return box !== null; }
+  };
+})();
+</script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":75851520,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
