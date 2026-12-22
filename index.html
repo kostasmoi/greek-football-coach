@@ -143,9 +143,25 @@ window.gfcMusic = (function () {
       }
     });
   }
+  // ανακατεμένη τράπουλα: παίζουν ΟΛΑ τα τραγούδια μία φορά πριν ξανακουστεί κάποιο· θυμάται και ανάμεσα σε επισκέψεις
+  const KEY = "gfc_music_bag";
+  let bag = [];
+  try { bag = (JSON.parse(localStorage.getItem(KEY)) || []).filter(function (n) { return files.indexOf(n) >= 0; }); } catch (e) { bag = []; }
+  function draw() {
+    if (!bag.length) {
+      bag = files.slice();
+      for (let k = bag.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1)), t = bag[k];
+        bag[k] = bag[j]; bag[j] = t;
+      }
+      if (files.length > 1 && last >= 0 && bag[bag.length - 1] === files[last]) bag.unshift(bag.pop());
+    }
+    const n = bag.pop();
+    try { localStorage.setItem(KEY, JSON.stringify(bag)); } catch (e) {}
+    return files.indexOf(n);
+  }
   function next() {
-    let i = Math.floor(Math.random() * files.length);
-    if (files.length > 1) while (i === last) i = Math.floor(Math.random() * files.length);
+    const i = draw();
     idx = i; last = i; ending = false;
     a.src = "music/" + files[i] + ".mp3";
     a.volume = 0;
@@ -367,7 +383,7 @@ window.gfcCode = (function () {
 </script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":80095452,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":80103016,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
